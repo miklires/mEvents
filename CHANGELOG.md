@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.0 - 2026-10-14
+
+### Added
+
+- Configurable airdrop guard groups with entity type, count, health, and display name controls.
+- Random guard positions inside a configurable minimum/maximum radius around each crate.
+- Optional guard-gated claiming and localized remaining-guard feedback.
+- Optional per-run random event coordinates inside a configured X/Z rectangle.
+
+### Compatibility
+
+- Existing templates remain valid; airdrops without a `guards` list keep their previous behavior.
+
 ## 1.1.1 - 2026-10-10
 
 - Added Minecraft 26.3 compatibility and verified the clean build and automated test suite against Paper API 26.3.

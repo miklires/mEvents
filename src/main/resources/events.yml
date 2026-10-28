@@ -2,7 +2,18 @@ events:
   supply:
     name: "Supply Crate"
     type: AIRDROP
-    location: { world: world, x: 0, y: 100, z: 0 }
+    location:
+      world: world
+      x: 0
+      y: 100
+      z: 0
+      # Optional: choose the event's X/Z inside this rectangle for every run.
+      random-area:
+        enabled: false
+        min-x: -500
+        max-x: 500
+        min-z: -500
+        max-z: 500
     # 20 ticks = one second. Changes apply to new runs after /event reload.
     preparation-ticks: 100
     duration-ticks: 1200
@@ -10,6 +21,21 @@ events:
     airdrop:
       # Players can see the crate but cannot claim it during this grace period.
       grace-ticks: 60
+      # When enabled, the crate stays locked until every configured guard is defeated.
+      require-defeat: true
+      guard-spawn:
+        min-radius: 4.0
+        max-radius: 10.0
+      # Remove this list (or leave it empty) to run an unguarded airdrop.
+      guards:
+        - entity: ZOMBIE
+          count: 2
+          health: 40.0
+          name: "Supply Guard"
+        - entity: WITHER_SKELETON
+          count: 1
+          health: 60.0
+          name: "Elite Supply Guard"
     schedule:
       enabled: false
       initial-delay-ticks: 1200

@@ -25,3 +25,4 @@ event:
   cancelled: "<gold>[mEvents]</gold> <white><name></white> was cancelled."
   reward: "<green>Event reward received:</green> <white><reward>"
   drop-locked: "<yellow>This supply crate unlocks in <white><seconds></white> seconds."
+  guards-alive: "<yellow>Defeat the remaining <white><count></white> airdrop guard(s) first."

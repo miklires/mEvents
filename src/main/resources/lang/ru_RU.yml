@@ -25,3 +25,4 @@ event:
   cancelled: "<gold>[mEvents]</gold> <white><name></white> отменено."
   reward: "<green>Награда события получена:</green> <white><reward>"
   drop-locked: "<yellow>Сундук откроется через <white><seconds></white> сек."
+  guards-alive: "<yellow>Сначала победите оставшуюся охрану аирдропа: <white><count></white>."

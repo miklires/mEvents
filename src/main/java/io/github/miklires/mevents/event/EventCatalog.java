@@ -49,6 +49,24 @@ public final class EventCatalog {
             List<String> commands = commandValue instanceof List<?> list ? list.stream().map(String::valueOf).toList() : List.of();
             rewards.add(new RewardDefinition(rewardId, weight, commands));
         }
+        boolean randomEnabled = section.getBoolean("location.random-area.enabled", false);
+        RandomArea randomArea = new RandomArea(randomEnabled,
+                section.getInt("location.random-area.min-x", section.getInt("location.x")),
+                section.getInt("location.random-area.max-x", section.getInt("location.x")),
+                section.getInt("location.random-area.min-z", section.getInt("location.z")),
+                section.getInt("location.random-area.max-z", section.getInt("location.z")));
+        List<GuardDefinition> guards = new ArrayList<>();
+        for (Map<?, ?> raw : section.getMapList("airdrop.guards")) {
+            String entity = String.valueOf(raw.containsKey("entity") ? raw.get("entity") : "ZOMBIE");
+            int count = Integer.parseInt(String.valueOf(raw.containsKey("count") ? raw.get("count") : 1));
+            double health = Double.parseDouble(String.valueOf(raw.containsKey("health") ? raw.get("health") : 20));
+            String name = String.valueOf(raw.containsKey("name") ? raw.get("name") : entity);
+            guards.add(new GuardDefinition(entity, count, health, name));
+        }
+        AirdropGuards airdropGuards = new AirdropGuards(
+                section.getBoolean("airdrop.require-defeat", !guards.isEmpty()),
+                section.getDouble("airdrop.guard-spawn.min-radius", 4),
+                section.getDouble("airdrop.guard-spawn.max-radius", 10), guards);
         return new EventDefinition(
                 id,
                 section.getString("name", id),
@@ -60,6 +78,7 @@ public final class EventCatalog {
                 section.getString("boss.entity", "ZOMBIE"), section.getDouble("boss.health", 100),
                 section.getDouble("boss.minimum-damage", 0), section.getInt("boss.maximum-winners", 0),
                 section.getLong("airdrop.grace-ticks", 0),
+                randomArea, airdropGuards,
                 section.getBoolean("schedule.enabled", false), section.getLong("schedule.initial-delay-ticks", 1200),
                 section.getLong("schedule.interval-ticks", 72000), section.getLong("schedule.jitter-ticks", 0), rewards);
     }

@@ -32,6 +32,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.random.RandomGenerator;
 
 public final class EventService implements MEventsApi {
@@ -43,6 +45,7 @@ public final class EventService implements MEventsApi {
     private final RewardSelector rewards = new RewardSelector(RandomGenerator.getDefault());
     private final ConcurrentMap<UUID, RuntimeEvent> running = new ConcurrentHashMap<>();
     private final ConcurrentMap<UUID, UUID> bosses = new ConcurrentHashMap<>();
+    private final ConcurrentMap<UUID, UUID> guards = new ConcurrentHashMap<>();
     private final ConcurrentMap<BlockKey, UUID> drops = new ConcurrentHashMap<>();
     private final ConcurrentMap<String, Boolean> starting = new ConcurrentHashMap<>();
 
@@ -87,12 +90,15 @@ public final class EventService implements MEventsApi {
                         "Event cooldown: " + Math.max(1, (remaining + 999) / 1000) + " seconds"));
             }
             UUID id = UUID.randomUUID();
-            return repository.create(id, definition.id(), definition.type(), definition.world(), definition.x(), definition.y(), definition.z())
+            RandomArea.Position position = definition.randomArea().select(
+                    ThreadLocalRandom.current(), definition.x(), definition.y(), definition.z());
+            return repository.create(id, definition.id(), definition.type(), definition.world(),
+                            position.x(), position.y(), position.z())
                     .thenCompose(view -> repository.transition(id, EventState.SCHEDULED, EventState.PREPARING,
                                     null, null, "countdown")
                             .thenApply(changed -> {
                                 if (!changed) throw new IllegalStateException("Could not prepare event");
-                                running.put(id, new RuntimeEvent(id, definition));
+                                running.put(id, new RuntimeEvent(id, definition, position));
                                 scheduler.later(definition.preparationTicks(), () -> activate(id));
                                 scheduler.later(definition.preparationTicks() + definition.durationTicks(),
                                         () -> cancel(id, "timeout"));
@@ -119,7 +125,7 @@ public final class EventService implements MEventsApi {
                             cancel(id, "world unavailable");
                             return;
                         }
-                        Location location = new Location(world, runtime.definition.x(), runtime.definition.y(), runtime.definition.z());
+                        Location location = new Location(world, runtime.position.x(), runtime.position.y(), runtime.position.z());
                         runtime.location = location;
                         runtime.claimableAtMillis = System.currentTimeMillis() + runtime.definition.graceTicks() * 50;
                         if (runtime.definition.type() == EventType.AIRDROP) spawnDrop(runtime, location);
@@ -142,8 +148,55 @@ public final class EventService implements MEventsApi {
                 barrel.update(true);
             }
             drops.put(BlockKey.of(location), runtime.id);
+            spawnGuards(runtime, location);
             announceStarted(runtime, location);
         });
+    }
+
+    private void spawnGuards(RuntimeEvent runtime, Location drop) {
+        AirdropGuards settings = runtime.definition.airdropGuards();
+        if (!settings.enabled()) return;
+        int total = settings.entries().stream().mapToInt(GuardDefinition::count).sum();
+        runtime.pendingGuards.set(total);
+        for (GuardDefinition definition : settings.entries()) {
+            for (int index = 0; index < definition.count(); index++) {
+                double angle = ThreadLocalRandom.current().nextDouble(Math.PI * 2);
+                double squaredRadius = ThreadLocalRandom.current().nextDouble(
+                        settings.minRadius() * settings.minRadius(),
+                        Math.nextUp(settings.maxRadius() * settings.maxRadius()));
+                double radius = Math.sqrt(squaredRadius);
+                Location spawn = drop.clone().add(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+                scheduler.region(spawn, () -> spawnGuard(runtime, definition, spawn));
+            }
+        }
+    }
+
+    private void spawnGuard(RuntimeEvent runtime, GuardDefinition definition, Location location) {
+        try {
+            synchronized (runtime.guardLock) {
+                if (running.get(runtime.id) != runtime) return;
+                EntityType type = EntityType.valueOf(definition.entity().toUpperCase(Locale.ROOT));
+                Entity raw = location.getWorld().spawnEntity(location, type);
+                if (!(raw instanceof LivingEntity guard)) {
+                    raw.remove();
+                    plugin.getLogger().warning("Airdrop guard is not a living entity: " + definition.entity());
+                    return;
+                }
+                guard.customName(net.kyori.adventure.text.Component.text(definition.name()));
+                guard.setCustomNameVisible(true);
+                var maximum = guard.getAttribute(Attribute.MAX_HEALTH);
+                if (maximum != null) maximum.setBaseValue(definition.health());
+                guard.setHealth(Math.min(definition.health(), maximum == null ? guard.getHealth() : maximum.getValue()));
+                guard.setPersistent(true);
+                runtime.guardEntities.put(guard.getUniqueId(), guard);
+                guards.put(guard.getUniqueId(), runtime.id);
+            }
+        } catch (IllegalArgumentException error) {
+            plugin.getLogger().warning("Invalid airdrop guard entity " + definition.entity()
+                    + " in " + runtime.definition.id());
+        } finally {
+            runtime.pendingGuards.decrementAndGet();
+        }
     }
 
     private void spawnBoss(RuntimeEvent runtime, Location location) {
@@ -186,6 +239,13 @@ public final class EventService implements MEventsApi {
                     Map.of("seconds", String.valueOf(Math.max(1, (remaining + 999) / 1000)))));
             return true;
         }
+        if (runtime.definition.airdropGuards().requireDefeat()
+                && (runtime.pendingGuards.get() > 0 || !runtime.guardEntities.isEmpty())) {
+            int count = runtime.pendingGuards.get() + runtime.guardEntities.size();
+            player.sendMessage(plugin.messages().prefixed("event.guards-alive",
+                    Map.of("count", String.valueOf(count))));
+            return true;
+        }
         if (!runtime.claimed.compareAndSet(false, true)) return true;
         RewardDefinition reward = rewards.select(runtime.definition);
         repository.journalReward(id, runtime.definition.id(), player.getUniqueId(), player.getName(), reward.id())
@@ -211,7 +271,15 @@ public final class EventService implements MEventsApi {
 
     public void bossDied(UUID entity) {
         UUID id = bosses.remove(entity);
-        if (id != null) settleBoss(id);
+        if (id != null) {
+            settleBoss(id);
+            return;
+        }
+        UUID guardRun = guards.remove(entity);
+        if (guardRun != null) {
+            RuntimeEvent runtime = running.get(guardRun);
+            if (runtime != null) runtime.guardEntities.remove(entity);
+        }
     }
 
     private void settleBoss(UUID id) {
@@ -310,6 +378,13 @@ public final class EventService implements MEventsApi {
             bosses.remove(runtime.boss.getUniqueId());
             scheduler.entity(runtime.boss, runtime.boss::remove);
         }
+        synchronized (runtime.guardLock) {
+            for (LivingEntity guard : runtime.guardEntities.values()) {
+                guards.remove(guard.getUniqueId());
+                scheduler.entity(guard, guard::remove);
+            }
+            runtime.guardEntities.clear();
+        }
         if (runtime.location != null && runtime.definition.type() == EventType.AIRDROP) {
             drops.remove(BlockKey.of(runtime.location));
             scheduler.region(runtime.location, () -> {
@@ -346,7 +421,7 @@ public final class EventService implements MEventsApi {
     public void shutdown() {
         // Keep non-terminal database rows for startup reconciliation. Paper/Folia schedulers may already
         // be stopped during server shutdown, so pretending cleanup completed would leave permanent crates.
-        running.clear(); bosses.clear(); drops.clear(); starting.clear();
+        running.clear(); bosses.clear(); guards.clear(); drops.clear(); starting.clear();
     }
 
     @Override public Collection<String> templateIds() { return catalog.all().stream().map(EventDefinition::id).toList(); }
@@ -377,11 +452,19 @@ public final class EventService implements MEventsApi {
     private static final class RuntimeEvent {
         private final UUID id;
         private final EventDefinition definition;
+        private final RandomArea.Position position;
         private final AtomicBoolean claimed = new AtomicBoolean();
         private final AtomicBoolean settling = new AtomicBoolean();
+        private final AtomicInteger pendingGuards = new AtomicInteger();
+        private final ConcurrentMap<UUID, LivingEntity> guardEntities = new ConcurrentHashMap<>();
+        private final Object guardLock = new Object();
         private volatile LivingEntity boss;
         private volatile Location location;
         private volatile long claimableAtMillis;
-        private RuntimeEvent(UUID id, EventDefinition definition) { this.id = id; this.definition = definition; }
+        private RuntimeEvent(UUID id, EventDefinition definition, RandomArea.Position position) {
+            this.id = id;
+            this.definition = definition;
+            this.position = position;
+        }
     }
 }

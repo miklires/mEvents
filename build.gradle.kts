@@ -1,6 +1,6 @@
 plugins { java; id("com.gradleup.shadow") version "9.0.0"; id("com.modrinth.minotaur") version "2.9.0" }
 group = "io.github.miklires"
-version = "1.1.1"
+version = "1.2.0"
 java { toolchain.languageVersion.set(JavaLanguageVersion.of(25)) }
 repositories { mavenCentral(); maven("https://repo.papermc.io/repository/maven-public/") }
 dependencies {

@@ -21,6 +21,8 @@ public record EventDefinition(
         double minimumDamage,
         int maximumWinners,
         long graceTicks,
+        RandomArea randomArea,
+        AirdropGuards airdropGuards,
         boolean automatic,
         long initialDelayTicks,
         long intervalTicks,
@@ -43,6 +45,8 @@ public record EventDefinition(
         if (!Double.isFinite(minimumDamage) || minimumDamage < 0) throw new IllegalArgumentException("invalid minimum damage");
         if (maximumWinners < 0 || maximumWinners > 10_000) throw new IllegalArgumentException("invalid maximum winners");
         if (graceTicks < 0 || graceTicks > durationTicks) throw new IllegalArgumentException("invalid grace period");
+        if (randomArea == null) randomArea = RandomArea.DISABLED;
+        if (airdropGuards == null) airdropGuards = AirdropGuards.DISABLED;
         if (automatic && (initialDelayTicks < 1 || intervalTicks < durationTicks + preparationTicks || jitterTicks < 0 || jitterTicks >= intervalTicks)) {
             throw new IllegalArgumentException("invalid automatic schedule");
         }
@@ -59,6 +63,7 @@ public record EventDefinition(
                            long preparationTicks, long durationTicks, String bossEntity, double bossHealth,
                            List<RewardDefinition> rewards) {
         this(id, displayName, type, world, x, y, z, preparationTicks, durationTicks, 0, bossEntity, bossHealth,
-                0, 0, 0, false, 1200, 72000, 0, rewards);
+                0, 0, 0, RandomArea.DISABLED, AirdropGuards.DISABLED,
+                false, 1200, 72000, 0, rewards);
     }
 }

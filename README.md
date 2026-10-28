@@ -19,7 +19,7 @@
 
 ## What it does
 
-- Runs protected supply crates with a configurable countdown, claim grace period, weighted rewards, and deterministic cleanup.
+- Runs protected supply crates with configurable guard groups, randomized spawn areas, claim rules, weighted rewards, and deterministic cleanup.
 - Runs vanilla boss encounters with real-damage contribution tracking, minimum-damage eligibility, and optional top-winner limits.
 - Starts templates manually or on independent intervals with bounded random jitter and per-template cooldowns.
 - Journals every reward before dispatching commands; unresolved deliveries remain pending for startup retry.
@@ -35,7 +35,7 @@
 
 ## Installation
 
-1. Put `mEvents-1.1.1.jar` in the server's `plugins` directory.
+1. Put `mEvents-1.2.0.jar` in the server's `plugins` directory.
 2. Start the server once.
 3. Edit `plugins/mEvents/events.yml`.
 4. Run `/event reload`.
@@ -49,12 +49,35 @@ events:
   supply:
     name: "Supply Crate"
     type: AIRDROP
-    location: { world: world, x: 0, y: 100, z: 0 }
+    location:
+      world: world
+      x: 0
+      y: 100
+      z: 0
+      random-area:
+        enabled: true
+        min-x: -500
+        max-x: 500
+        min-z: -500
+        max-z: 500
     preparation-ticks: 100
     duration-ticks: 1200
     cooldown-ticks: 1200
     airdrop:
       grace-ticks: 60
+      require-defeat: true
+      guard-spawn:
+        min-radius: 4.0
+        max-radius: 10.0
+      guards:
+        - entity: ZOMBIE
+          count: 2
+          health: 40.0
+          name: "Supply Guard"
+        - entity: WITHER_SKELETON
+          count: 1
+          health: 60.0
+          name: "Elite Supply Guard"
     schedule:
       enabled: false
       initial-delay-ticks: 1200
@@ -69,6 +92,8 @@ events:
 Reward commands support `{player}`, `{uuid}`, `{event}`, and `{run}`. Do not include a leading slash. IDs accept lowercase letters, digits, `_`, and `-`, with a maximum length of 64 characters. Invalid templates are reported and skipped without discarding valid templates.
 
 Automatic intervals must be longer than the event preparation plus duration. `limits.max-concurrent-events` protects against floods from commands, the API, or overlapping schedules.
+
+`location.random-area` chooses fresh X/Z coordinates for every run while preserving the configured Y level. Airdrop guards spawn at random points between `guard-spawn.min-radius` and `guard-spawn.max-radius`. With `require-defeat: true`, the crate stays locked until every guard dies. Existing templates without these sections remain unchanged.
 
 ## Commands
 
