@@ -1,10 +1,10 @@
 name: mEvents
 version: ${version}
 main: io.github.miklires.mevents.MEventsPlugin
-api-version: '26.3'
+api-version: '26.4'
 author: miklires
 description: Reliable airdrop and boss event engine
-folia-supported: true
+folia-supported: false
 softdepend: [mCases, mBadges, mClans, PlaceholderAPI]
 libraries:
   - com.h2database:h2:2.3.232
