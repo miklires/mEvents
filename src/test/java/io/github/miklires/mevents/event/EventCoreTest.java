@@ -50,6 +50,16 @@ class EventCoreTest {
     }
 
     @Test
+    void automaticScheduleCannotOverflowWhenJitterIsAdded() {
+        var reward = new RewardDefinition("ok", 1, List.of("say ok"));
+        assertThrows(IllegalArgumentException.class, () -> new EventDefinition(
+                "drop", "Drop", EventType.AIRDROP, "world", 0, 64, 0,
+                100, 200, 0, "ZOMBIE", 100, 0, 0, 0,
+                RandomArea.DISABLED, AirdropGuards.DISABLED,
+                true, 20, Long.MAX_VALUE, 1, List.of(reward)));
+    }
+
+    @Test
     void randomAreaAlwaysSelectsInsideConfiguredBounds() {
         var area = new RandomArea(true, -12, 7, 40, 45);
         var random = new Random(42);

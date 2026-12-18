@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1 - 2026-12-18
+
+- Reject automatic schedules that could overflow when random jitter is added to the interval.
+- Updated the build to the stable Paper 26.3 API.
+
 ## 1.2.0 - 2026-10-14
 
 ### Added

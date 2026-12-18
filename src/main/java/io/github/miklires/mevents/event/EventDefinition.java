@@ -47,7 +47,8 @@ public record EventDefinition(
         if (graceTicks < 0 || graceTicks > durationTicks) throw new IllegalArgumentException("invalid grace period");
         if (randomArea == null) randomArea = RandomArea.DISABLED;
         if (airdropGuards == null) airdropGuards = AirdropGuards.DISABLED;
-        if (automatic && (initialDelayTicks < 1 || intervalTicks < durationTicks + preparationTicks || jitterTicks < 0 || jitterTicks >= intervalTicks)) {
+        if (automatic && (initialDelayTicks < 1 || intervalTicks < durationTicks + preparationTicks
+                || jitterTicks < 0 || jitterTicks >= intervalTicks || intervalTicks > Long.MAX_VALUE - jitterTicks)) {
             throw new IllegalArgumentException("invalid automatic schedule");
         }
         rewards = List.copyOf(rewards);
