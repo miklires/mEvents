@@ -11,7 +11,6 @@
     <a href="https://discord.gg/pes25cnWKy"><img alt="Discord" src="https://tr7zw.github.io/uikit/social_buttons_icon/Discord-Button-64.png"></a>
   </p>
   <p>
-    <a href="https://bstats.org/plugin/bukkit/mEvents/27941"><img alt="bStats" src="https://img.shields.io/badge/bStats-27941-2F9BE6?style=for-the-badge"></a>
     <a href="https://github.com/miklires/mEvents/releases"><img alt="Release" src="https://img.shields.io/github/v/release/miklires/mEvents?style=for-the-badge"></a>
     <img alt="Java 25" src="https://img.shields.io/badge/Java-25-5382A1?style=for-the-badge">
   </p>
@@ -119,9 +118,9 @@ Automatic intervals must be longer than the event preparation plus duration. `li
 
 Obtain `MEventsApi` from Bukkit's Services Manager. Consumers can list templates, start a run, query an active run, or cancel by stable run UUID. The new `start` method is a default interface method to preserve compatibility with alternative providers.
 
-## Telemetry
+## Privacy
 
-mEvents uses anonymous [bStats metrics](https://bstats.org/plugin/bukkit/mEvents/27941). No player names, UUIDs, locations, contributions, or rewards are collected. Disable metrics with `metrics.enabled: false`.
+The plugin does not send usage telemetry to external services.
 
 ## Build
 

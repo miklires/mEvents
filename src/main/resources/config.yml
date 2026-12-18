@@ -7,8 +7,3 @@ language: en_US
 # Prevent accidental event floods from commands, the API, or automatic schedules.
 limits:
   max-concurrent-events: 3
-
-# Anonymous bStats statistics. No player names, UUIDs, locations, or rewards are sent.
-metrics:
-  enabled: true
-  bstats-id: 27941

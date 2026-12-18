@@ -8,7 +8,6 @@ import io.github.miklires.mevents.event.EventCatalog;
 import io.github.miklires.mevents.event.EventListener;
 import io.github.miklires.mevents.event.EventService;
 import io.github.miklires.mevents.storage.EventRepository;
-import org.bstats.bukkit.Metrics;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -60,10 +59,6 @@ public final class MEventsPlugin extends JavaPlugin {
         command.setTabCompleter(handler);
         getServer().getServicesManager().register(MEventsApi.class, service, this, ServicePriority.Normal);
 
-        if (getConfig().getBoolean("metrics.enabled", true)) {
-            int id = Math.max(0, getConfig().getInt("metrics.bstats-id", 27941));
-            if (id > 0) new Metrics(this, id);
-        }
         getLogger().info("mEvents " + getPluginMeta().getVersion() + " enabled with " + catalog.all().size() + " template(s)." );
     }
 
